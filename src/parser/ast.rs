@@ -516,12 +516,12 @@ impl Expr {
                         }
                         Expr::And(lhs, rhs) => {
                             stack.push(Task::Visit(rhs, Precedence::And));
-                            stack.push(Task::Str(" && "));
+                            stack.push(Task::Str(" & "));
                             stack.push(Task::Visit(lhs, Precedence::And));
                         }
                         Expr::Or(lhs, rhs) => {
                             stack.push(Task::Visit(rhs, Precedence::Or));
-                            stack.push(Task::Str(" || "));
+                            stack.push(Task::Str(" | "));
                             stack.push(Task::Visit(lhs, Precedence::Or));
                         }
                     }
@@ -733,7 +733,7 @@ mod tests {
         let cond2 = Expr::Lt(Box::new(y.clone()), Box::new(ten.clone()));
         let and = Expr::And(Box::new(cond1), Box::new(cond2));
 
-        assert_eq!(and.to_string(), "x > 0 && y < 10");
+        assert_eq!(and.to_string(), "x > 0 & y < 10");
     }
 
     #[test]

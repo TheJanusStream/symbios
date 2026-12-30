@@ -300,3 +300,31 @@ fn test_dormant_rule_round_trips_disabled() {
         exported
     );
 }
+
+/// A condition with an AND or an OR comes back from its own source (#101):
+/// it was written `&&` and `||`, which the parser did not take. It takes both
+/// spellings now, and writes the one that older versions read too.
+#[test]
+fn conditions_with_and_and_or_survive_their_own_source() {
+    for (and, or) in [("&", "|"), ("&&", "||")] {
+        let source = format!(
+            "omega: L(60, 1)\n\
+             L(n, a) : n > 50 {and} n <= 150 {or} a == 7 {and} !(n < 3 {or} a > 9) -> K(a, 0.2)\n"
+        );
+        let system = System::from_source(&source).expect("reads the source");
+        let written = system.to_source();
+        assert!(
+            written.contains("n > 50 & n <= 150 | a == 7 & "),
+            "{written}"
+        );
+        let again = System::from_source(&written).expect("reads its own source");
+        assert_eq!(again.to_source(), written);
+
+        let mut derived = again;
+        derived.derive(1).expect("derives");
+        assert_eq!(
+            format!("{}", derived.state.display(&derived.interner)),
+            "K(1.0000, 0.2000)"
+        );
+    }
+}

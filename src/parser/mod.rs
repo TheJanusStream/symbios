@@ -64,7 +64,7 @@ fn finite_float(input: &str) -> IResult<&str, f64> {
 /// parameter or a rule condition).
 ///
 /// Supports the standard precedence ladder (lowest to highest):
-/// `|` (or), `&` (and), comparison (`==`/`!=`/`<`/`>`/`<=`/`>=`/`=`),
+/// `|` or `||` (or), `&` or `&&` (and), comparison (`==`/`!=`/`<`/`>`/`<=`/`>=`/`=`),
 /// `+`/`-`, `*`/`/`, unary `!`/`-`, and `^` (right-associative). Calls of
 /// built-in math functions (`sin(x)`, `max(a, b)`, …) are supported as atoms.
 pub fn parse_expr(input: &str) -> IResult<&str, Expr> {
@@ -75,9 +75,20 @@ fn parse_expr_impl(input: &str, depth: usize) -> IResult<&str, Expr> {
     parse_logical_or(input, depth)
 }
 
+/// One operator in its two spellings, the longer one first: [`System::to_source`]
+/// wrote `&&` and `||` up to 1.5.3 and could not read them back (#101).
+///
+/// [`System::to_source`]: crate::System::to_source
+fn either<'a>(
+    double: &'static str,
+    single: &'static str,
+) -> impl Parser<&'a str, Output = &'a str, Error = Error<&'a str>> {
+    alt((tag(double), tag(single)))
+}
+
 fn parse_logical_or(input: &str, depth: usize) -> IResult<&str, Expr> {
     let (mut input, mut acc) = parse_logical_and(input, depth)?;
-    while let Ok((next, _)) = ws(c_char::<&str, Error<&str>>('|')).parse(input) {
+    while let Ok((next, _)) = ws(either("||", "|")).parse(input) {
         let (next, rhs) = parse_logical_and(next, depth)?;
         acc = Expr::Or(Box::new(acc), Box::new(rhs));
         input = next;
@@ -87,7 +98,7 @@ fn parse_logical_or(input: &str, depth: usize) -> IResult<&str, Expr> {
 
 fn parse_logical_and(input: &str, depth: usize) -> IResult<&str, Expr> {
     let (mut input, mut acc) = parse_relational(input, depth)?;
-    while let Ok((next, _)) = ws(c_char::<&str, Error<&str>>('&')).parse(input) {
+    while let Ok((next, _)) = ws(either("&&", "&")).parse(input) {
         let (next, rhs) = parse_relational(next, depth)?;
         acc = Expr::And(Box::new(acc), Box::new(rhs));
         input = next;
